@@ -21,6 +21,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun subscriptionDao(): SubscriptionDao
 
     companion object {
+        const val DEFAULT_USER_ID = 1L
+
         @Volatile
         private var INSTANCE: AppDatabase? = null
 
@@ -35,6 +37,7 @@ abstract class AppDatabase : RoomDatabase() {
                     override fun onOpen(db: SupportSQLiteDatabase) {
                         super.onOpen(db)
                         db.execSQL("PRAGMA foreign_keys=ON;")
+                        db.execSQL("INSERT OR IGNORE INTO users (id, name, email, password) VALUES (1, 'User', 'user@example.com', '');")
                     }
                 })
                 .fallbackToDestructiveMigration()

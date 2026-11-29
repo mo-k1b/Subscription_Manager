@@ -2,16 +2,14 @@ package com.example.submanager.ui.stats
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.submanager.data.db.AppDatabase
 import com.example.submanager.data.entity.SubscriptionEntity
 import com.example.submanager.data.repository.SubscriptionRepository
-import com.example.submanager.data.session.SessionManager
 import com.example.submanager.ui.components.CurrencyFormatter
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -62,7 +60,6 @@ data class StatsUiState(
 @OptIn(ExperimentalCoroutinesApi::class)
 class StatsViewModel(
     private val subscriptionRepository: SubscriptionRepository,
-    private val sessionManager: SessionManager,
     private val userIdParam: Long? = null
 ) : ViewModel() {
 
@@ -70,6 +67,7 @@ class StatsViewModel(
     val uiState: StateFlow<StatsUiState> = _uiState.asStateFlow()
 
     private var allSubscriptionsCache: List<SubscriptionEntity> = emptyList()
+    private val targetUserId: Long = userIdParam ?: AppDatabase.DEFAULT_USER_ID
 
     init {
         observeData()
@@ -77,19 +75,7 @@ class StatsViewModel(
 
     private fun observeData() {
         viewModelScope.launch {
-            val userIdFlow = if (userIdParam != null && userIdParam > 0) {
-                flowOf(userIdParam)
-            } else {
-                sessionManager.getUserId()
-            }
-
-            userIdFlow.flatMapLatest { userId ->
-                if (userId == null || userId <= 0L) {
-                    flowOf(emptyList())
-                } else {
-                    subscriptionRepository.getSubscriptionsForUser(userId)
-                }
-            }.collect { subs ->
+            subscriptionRepository.getSubscriptionsForUser(targetUserId).collect { subs ->
                 allSubscriptionsCache = subs
                 updateCategoriesAndStats(subs)
             }
@@ -207,7 +193,6 @@ class StatsViewModel(
             .sortedByDescending { it.totalAmount }
 
         // Section 3: Subscriptions by Status
-        // NOTE: The original PHP app does NOT apply exclude_from_stats = 1 rule here - keep this behavior and add a code comment explicitly noting it
         val statusBreakdown = filteredSubs
             .groupBy {
                 val s = it.status.lowercase(Locale.ROOT)

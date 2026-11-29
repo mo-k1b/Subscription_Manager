@@ -4,12 +4,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import com.example.submanager.data.db.UserDao
 import com.example.submanager.data.repository.SubscriptionRepository
-import com.example.submanager.data.session.SessionManager
 
 class DashboardViewModelFactory(
     private val subscriptionRepository: SubscriptionRepository,
     private val userDao: UserDao,
-    private val sessionManager: SessionManager,
     private val userId: Long? = null
 ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
@@ -18,7 +16,6 @@ class DashboardViewModelFactory(
             return DashboardViewModel(
                 subscriptionRepository,
                 userDao,
-                sessionManager,
                 userId
             ) as T
         }

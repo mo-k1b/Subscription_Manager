@@ -55,7 +55,7 @@ fun StatsScreen(
     viewModel: StatsViewModel,
     onNavigateBack: () -> Unit,
     onNavigateToEditSubscription: (Long) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsState()
 

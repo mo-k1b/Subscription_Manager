@@ -2,10 +2,10 @@ package com.example.submanager.ui.subscription
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.submanager.data.db.AppDatabase
 import com.example.submanager.data.db.UserDao
 import com.example.submanager.data.entity.SubscriptionEntity
 import com.example.submanager.data.repository.SubscriptionRepository
-import com.example.submanager.data.session.SessionManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -17,7 +17,7 @@ import java.time.format.DateTimeFormatter
 
 data class SubscriptionFormUiState(
     val subscriptionId: Long? = null,
-    val userId: Long = 0L,
+    val userId: Long = AppDatabase.DEFAULT_USER_ID,
     val name: String = "",
     val price: String = "",
     val category: String = "Entertainment",
@@ -28,7 +28,6 @@ data class SubscriptionFormUiState(
     val startDate: String = LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE),
     val status: String = "active",
     val excludeFromStats: Boolean = false,
-    val enableNotifications: Boolean = true,
     val categories: List<String> = listOf("Entertainment", "Software", "Gaming", "Education", "Fitness", "Music", "Cloud Storage", "News", "Other"),
     val units: List<String> = listOf("Days", "Months", "Years"),
     val statuses: List<String> = listOf("Active", "Canceled", "Ended"),
@@ -43,7 +42,6 @@ data class SubscriptionFormUiState(
 class SubscriptionFormViewModel(
     private val repository: SubscriptionRepository,
     private val userDao: UserDao,
-    private val sessionManager: SessionManager,
     private val subscriptionIdParam: Long? = null,
     private val userIdParam: Long? = null
 ) : ViewModel() {
@@ -57,7 +55,7 @@ class SubscriptionFormViewModel(
 
     private fun initializeData() {
         viewModelScope.launch {
-            val targetUserId = userIdParam ?: sessionManager.getUserId().first() ?: 0L
+            val targetUserId = userIdParam ?: AppDatabase.DEFAULT_USER_ID
             _uiState.update { it.copy(userId = targetUserId) }
 
             if (subscriptionIdParam != null && subscriptionIdParam > 0) {
@@ -65,7 +63,7 @@ class SubscriptionFormViewModel(
                 loadSubscription(subscriptionIdParam, targetUserId)
             } else {
                 // Add Mode
-                val user = if (targetUserId > 0) userDao.findById(targetUserId) else null
+                val user = userDao.findById(targetUserId)
                 val defaultAccount = user?.email ?: ""
                 _uiState.update {
                     it.copy(
@@ -109,7 +107,6 @@ class SubscriptionFormViewModel(
                         startDate = subscription.start_date,
                         status = subscription.status,
                         excludeFromStats = subscription.exclude_from_stats,
-                        enableNotifications = subscription.email_notifications,
                         isLoading = false
                     )
                 }
@@ -155,10 +152,6 @@ class SubscriptionFormViewModel(
 
     fun onExcludeFromStatsChanged(exclude: Boolean) {
         _uiState.update { it.copy(excludeFromStats = exclude) }
-    }
-
-    fun onEnableNotificationsChanged(enable: Boolean) {
-        _uiState.update { it.copy(enableNotifications = enable) }
     }
 
     fun setDatePickerVisible(visible: Boolean) {
@@ -207,7 +200,7 @@ class SubscriptionFormViewModel(
 
         val state = _uiState.value
         viewModelScope.launch {
-            val targetUserId = if (state.userId != 0L) state.userId else sessionManager.getUserId().first() ?: 0L
+            val targetUserId = if (state.userId != 0L) state.userId else AppDatabase.DEFAULT_USER_ID
             val priceVal = state.price.trim().toDouble()
             val durationVal = state.duration.trim().toInt()
             val unitVal = state.unit.trim().lowercase()
@@ -226,8 +219,7 @@ class SubscriptionFormViewModel(
                     description = state.description.trim().ifEmpty { null },
                     account = state.account.trim().ifEmpty { null },
                     status = statusVal,
-                    exclude_from_stats = state.excludeFromStats,
-                    email_notifications = state.enableNotifications
+                    exclude_from_stats = state.excludeFromStats
                 )
                 repository.updateSubscription(updatedEntity)
                 _uiState.update {
@@ -246,8 +238,7 @@ class SubscriptionFormViewModel(
                     description = state.description.trim().ifEmpty { null },
                     account = state.account.trim().ifEmpty { null },
                     status = statusVal,
-                    exclude_from_stats = state.excludeFromStats,
-                    email_notifications = state.enableNotifications
+                    exclude_from_stats = state.excludeFromStats
                 )
                 repository.insertSubscription(newEntity)
                 _uiState.update {

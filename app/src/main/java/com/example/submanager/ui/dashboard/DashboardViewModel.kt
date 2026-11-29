@@ -2,11 +2,11 @@ package com.example.submanager.ui.dashboard
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.submanager.data.db.AppDatabase
 import com.example.submanager.data.db.UserDao
 import com.example.submanager.data.entity.SubscriptionEntity
 import com.example.submanager.data.entity.UserEntity
 import com.example.submanager.data.repository.SubscriptionRepository
-import com.example.submanager.data.session.SessionManager
 import com.example.submanager.domain.BannerType
 import com.example.submanager.domain.EndDateCalculator
 import com.example.submanager.domain.NotificationRules
@@ -17,9 +17,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -62,12 +59,13 @@ data class DashboardUiState(
 class DashboardViewModel(
     private val subscriptionRepository: SubscriptionRepository,
     private val userDao: UserDao,
-    private val sessionManager: SessionManager,
     private val userIdParam: Long? = null
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(DashboardUiState())
     val uiState: StateFlow<DashboardUiState> = _uiState.asStateFlow()
+
+    private val targetUserId: Long = userIdParam ?: AppDatabase.DEFAULT_USER_ID
 
     init {
         observeData()
@@ -75,23 +73,11 @@ class DashboardViewModel(
 
     private fun observeData() {
         viewModelScope.launch {
-            val userIdFlow = if (userIdParam != null && userIdParam > 0) {
-                flowOf(userIdParam)
-            } else {
-                sessionManager.getUserId()
-            }
-
-            userIdFlow.flatMapLatest { userId ->
-                if (userId == null || userId <= 0L) {
-                    flowOf(Pair<UserEntity?, List<SubscriptionEntity>>(null, emptyList()))
-                } else {
-                    combine(
-                        userDao.getUserByIdFlow(userId),
-                        subscriptionRepository.getSubscriptionsForUser(userId)
-                    ) { user, subs ->
-                        Pair(user, subs)
-                    }
-                }
+            combine(
+                userDao.getUserByIdFlow(targetUserId),
+                subscriptionRepository.getSubscriptionsForUser(targetUserId)
+            ) { user, subs ->
+                Pair(user, subs)
             }.collect { (user, allSubscriptions) ->
                 processDashboardData(user, allSubscriptions)
             }
@@ -156,9 +142,8 @@ class DashboardViewModel(
             null
         }
 
-        // Compute alert banners for active subs with notifications enabled
+        // Compute alert banners for active subs
         val alertBanners = activeSubs
-            .filter { it.email_notifications }
             .mapNotNull { sub ->
                 val endDate = EndDateCalculator.calculateEndDate(sub.start_date, sub.duration_value, sub.duration_unit)
                 val days = EndDateCalculator.daysRemaining(endDate, today)
@@ -206,13 +191,6 @@ class DashboardViewModel(
         }
     }
 
-    fun toggleEmailNotifications(sub: SubscriptionEntity) {
-        viewModelScope.launch {
-            val updated = sub.copy(email_notifications = !sub.email_notifications)
-            subscriptionRepository.updateSubscription(updated)
-        }
-    }
-
     fun promptDeleteSubscription(subId: Long) {
         _uiState.update { it.copy(deleteConfirmationSubId = subId) }
     }
@@ -224,19 +202,8 @@ class DashboardViewModel(
     fun confirmDeleteSubscription() {
         val subId = _uiState.value.deleteConfirmationSubId ?: return
         viewModelScope.launch {
-            val userId = _uiState.value.currentUser?.id
-                ?: userIdParam
-                ?: sessionManager.getUserId().first()
-                ?: 0L
-            subscriptionRepository.deleteSubscription(subId, userId)
+            subscriptionRepository.deleteSubscription(subId, targetUserId)
             _uiState.update { it.copy(deleteConfirmationSubId = null) }
-        }
-    }
-
-    fun logout(onLoggedOut: () -> Unit) {
-        viewModelScope.launch {
-            sessionManager.clearSession()
-            onLoggedOut()
         }
     }
 }

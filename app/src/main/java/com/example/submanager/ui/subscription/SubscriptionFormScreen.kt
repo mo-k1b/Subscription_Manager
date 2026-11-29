@@ -23,12 +23,12 @@ import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -90,7 +90,6 @@ fun SubscriptionFormScreen(
         onStartDateChanged = viewModel::onStartDateChanged,
         onStatusChanged = viewModel::onStatusChanged,
         onExcludeFromStatsChanged = viewModel::onExcludeFromStatsChanged,
-        onEnableNotificationsChanged = viewModel::onEnableNotificationsChanged,
         onSetDatePickerVisible = viewModel::setDatePickerVisible,
         onSubmit = { viewModel.submitForm() },
         onNavigateBack = onNavigateBack,
@@ -113,7 +112,6 @@ fun SubscriptionFormContent(
     onStartDateChanged: (String) -> Unit,
     onStatusChanged: (String) -> Unit,
     onExcludeFromStatsChanged: (Boolean) -> Unit,
-    onEnableNotificationsChanged: (Boolean) -> Unit,
     onSetDatePickerVisible: (Boolean) -> Unit,
     onSubmit: () -> Unit,
     onNavigateBack: () -> Unit,
@@ -355,23 +353,6 @@ fun SubscriptionFormContent(
                 )
             }
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onEnableNotificationsChanged(!state.enableNotifications) }
-            ) {
-                Checkbox(
-                    checked = state.enableNotifications,
-                    onCheckedChange = onEnableNotificationsChanged
-                )
-                Text(
-                    text = "Enable Notifications",
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.padding(start = 8.dp)
-                )
-            }
-
             Spacer(modifier = Modifier.height(16.dp))
 
             // Submit Button
@@ -451,7 +432,6 @@ fun SubscriptionFormContentPreview() {
             onStartDateChanged = {},
             onStatusChanged = {},
             onExcludeFromStatsChanged = {},
-            onEnableNotificationsChanged = {},
             onSetDatePickerVisible = {},
             onSubmit = {},
             onNavigateBack = {},
